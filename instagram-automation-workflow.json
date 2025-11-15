@@ -1,0 +1,667 @@
+{
+  "name": "🏖️ Instagram Automation - Casa de Praia Trancoso",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Agendar Posts Diários",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "notes": "Executa todo dia às 9h para verificar posts agendados"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Calendário Editorial Instagram"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Posts"
+        },
+        "options": {
+          "rangeDefinition": "specifyRange",
+          "range": "A:L"
+        }
+      },
+      "id": "read-google-sheets",
+      "name": "Ler Calendário Editorial",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Lê todas as linhas do calendário editorial"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "filter-today",
+              "leftValue": "={{ $json.data_publicacao }}",
+              "rightValue": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "filter-status",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "agendado",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-posts-today",
+      "name": "Filtrar Posts de Hoje",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        300
+      ],
+      "notes": "Filtra apenas posts agendados para hoje com status 'agendado'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "data-prep-1",
+              "name": "pilar_tematico",
+              "value": "={{ $json.pilar_tematico }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-2",
+              "name": "tipo_conteudo",
+              "value": "={{ $json.tipo_conteudo }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-3",
+              "name": "tema_post",
+              "value": "={{ $json.tema_post }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-4",
+              "name": "imagem_url",
+              "value": "={{ $json.imagem_url }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-5",
+              "name": "cta",
+              "value": "={{ $json.cta }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-6",
+              "name": "horario_publicacao",
+              "value": "={{ $json.horario_publicacao }}",
+              "type": "string"
+            },
+            {
+              "id": "data-prep-7",
+              "name": "row_id",
+              "value": "={{ $json.__row_number }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "prepare-data",
+      "name": "Preparar Dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        300
+      ],
+      "notes": "Extrai e organiza dados da planilha"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt-builder-1",
+              "name": "system_prompt",
+              "value": "=Você é um especialista em marketing de Instagram para propriedades de luxo em Trancoso, Bahia. Sua expertise é criar conteúdo autêntico que conecta emocionalmente com turistas de alto padrão (30-49 anos, renda R$ 20-50k/mês) que valorizam luxo discreto e experiências genuínas.\n\nPilares Temáticos:\n- Luxo Autêntico Baiano: sofisticação com raízes locais\n- Natureza Preservada: praias desertas, Praia do Espelho, falésias\n- Experiências Ativas: kitesurf, golf Terravista, cavalgadas\n- Cultura e História: Quadrado histórico, gastronomia baiana\n- Família e Segurança: condomínio fechado Outeiro das Brisas\n\nTom: Aspiracional mas acessível, sofisticado sem ser pretensioso, emocional e visual.",
+              "type": "string"
+            },
+            {
+              "id": "prompt-builder-2",
+              "name": "user_prompt",
+              "value": "=Crie uma caption envolvente para Instagram sobre: {{ $json.tema_post }}\n\nPilar Temático: {{ $json.pilar_tematico }}\nTipo de Conteúdo: {{ $json.tipo_conteudo }}\nCTA desejado: {{ $json.cta }}\n\nRequisitos:\n1. Comece com um hook emocional forte (primeira linha crucial)\n2. Use storytelling visual - não apenas descreva, faça sentir\n3. Máximo 150 palavras, parágrafos curtos\n4. Inclua 1-2 emojis discretos (não exagere)\n5. Termine com call-to-action natural\n6. NÃO inclua hashtags (serão adicionadas depois)\n7. Use quebras de linha para facilitar leitura\n\nRetorne APENAS a caption, sem formatação adicional.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "build-ai-prompt",
+      "name": "Construir Prompt AI",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        300
+      ],
+      "notes": "Cria prompts customizados baseados nos pilares de marketing"
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-3.5-sonnet",
+        "options": {
+          "temperature": 0.8,
+          "maxTokens": 500
+        }
+      },
+      "id": "openrouter-model",
+      "name": "OpenRouter AI Model",
+      "type": "@n8n/nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        180
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "YOUR_OPENROUTER_CREDENTIAL_ID",
+          "name": "OpenRouter account"
+        }
+      },
+      "notes": "Modelo Claude 3.5 Sonnet via OpenRouter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.user_prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "={{ $('Construir Prompt AI').item.json.system_prompt }}"
+        }
+      },
+      "id": "ai-agent",
+      "name": "Gerar Caption com AI",
+      "type": "@n8n/nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1340,
+        300
+      ],
+      "notes": "Usa OpenRouter para gerar caption profissional"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "hashtag-builder-1",
+              "name": "hashtags_alto_alcance",
+              "value": "={{ ['#LuxuryTravel', '#Brasil', '#Praia'][Math.floor(Math.random() * 3)] }}, {{ ['#BeachLife', '#TravelBrazil', '#Wanderlust'][Math.floor(Math.random() * 3)] }}",
+              "type": "string"
+            },
+            {
+              "id": "hashtag-builder-2",
+              "name": "hashtags_medio_alcance",
+              "value": "#BahiaTurismo, #LuxuryVacationRentals, #Trancoso, #ViagemDeLuxo, #CasaDeTemporada",
+              "type": "string"
+            },
+            {
+              "id": "hashtag-builder-3",
+              "name": "hashtags_nicho",
+              "value": "#TranscosoBA, #OteiroDasBrisas, #PraiaDosNativos, #PraiaDoEspelho",
+              "type": "string"
+            },
+            {
+              "id": "hashtag-builder-4",
+              "name": "hashtag_pilar",
+              "value": "={{ $json.pilar_tematico === 'Luxo Autêntico Baiano' ? '#LuxoAutentico #BahiaLuxury' : $json.pilar_tematico === 'Natureza Preservada' ? '#EcoLuxury #NaturezaBahia' : $json.pilar_tematico === 'Experiências Ativas' ? '#AdventureTravel #KitesurfBrasil' : $json.pilar_tematico === 'Cultura e História' ? '#QuadradoTrancoso #CulturaBaiana' : '#FamilyTravel #ViagemEmFamilia' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "generate-hashtags",
+      "name": "Adicionar Hashtags Estratégicas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "Gera 8-11 hashtags otimizadas (alto/médio/nicho)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "format-1",
+              "name": "caption_completa",
+              "value": "={{ $('Gerar Caption com AI').item.json.output.text }}\n\n.\n.\n.\n{{ $json.hashtags_alto_alcance }} {{ $json.hashtags_medio_alcance }} {{ $json.hashtags_nicho }} {{ $json.hashtag_pilar }}",
+              "type": "string"
+            },
+            {
+              "id": "format-2",
+              "name": "image_url",
+              "value": "={{ $('Preparar Dados').item.json.imagem_url }}",
+              "type": "string"
+            },
+            {
+              "id": "format-3",
+              "name": "ig_user_id",
+              "value": "YOUR_INSTAGRAM_BUSINESS_ACCOUNT_ID",
+              "type": "string"
+            },
+            {
+              "id": "format-4",
+              "name": "tipo_conteudo",
+              "value": "={{ $('Preparar Dados').item.json.tipo_conteudo }}",
+              "type": "string"
+            },
+            {
+              "id": "format-5",
+              "name": "row_id",
+              "value": "={{ $('Preparar Dados').item.json.row_id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-instagram-post",
+      "name": "Formatar Post Instagram",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        300
+      ],
+      "notes": "Formata caption final com hashtags e prepara dados para API"
+    },
+    {
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "url": "=https://graph.facebook.com/v23.0/{{ $json.ig_user_id }}/media",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.caption_completa }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "create-media-container",
+      "name": "Criar Container no Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        300
+      ],
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "YOUR_FACEBOOK_GRAPH_CREDENTIAL_ID",
+          "name": "Facebook Graph API account"
+        }
+      },
+      "notes": "Cria container de mídia no Instagram (primeiro passo)"
+    },
+    {
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('Formatar Post Instagram').item.json.ig_user_id }}/media_publish",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "publish-media",
+      "name": "Publicar no Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        300
+      ],
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "YOUR_FACEBOOK_GRAPH_CREDENTIAL_ID",
+          "name": "Facebook Graph API account"
+        }
+      },
+      "notes": "Publica o container criado (segundo passo)"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Calendário Editorial Instagram"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Posts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "publicado",
+            "id_post_instagram": "={{ $('Publicar no Instagram').item.json.id }}",
+            "data_publicacao_real": "={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "__row_number"
+          ],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "id_post_instagram",
+              "displayName": "id_post_instagram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "data_publicacao_real",
+              "displayName": "data_publicacao_real",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED",
+          "useAppend": false
+        }
+      },
+      "id": "update-sheet-status",
+      "name": "Atualizar Status na Planilha",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2440,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Marca post como publicado e registra ID do Instagram"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "log-1",
+              "name": "status",
+              "value": "sucesso",
+              "type": "string"
+            },
+            {
+              "id": "log-2",
+              "name": "mensagem",
+              "value": "=Post publicado com sucesso no Instagram! ID: {{ $('Publicar no Instagram').item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "log-3",
+              "name": "data_hora",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "log-4",
+              "name": "tema",
+              "value": "={{ $('Preparar Dados').item.json.tema_post }}",
+              "type": "string"
+            },
+            {
+              "id": "log-5",
+              "name": "tipo",
+              "value": "={{ $('Preparar Dados').item.json.tipo_conteudo }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "log-success",
+      "name": "Log de Sucesso",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2660,
+        300
+      ],
+      "notes": "Registra sucesso da publicação"
+    }
+  ],
+  "connections": {
+    "Agendar Posts Diários": {
+      "main": [
+        [
+          {
+            "node": "Ler Calendário Editorial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler Calendário Editorial": {
+      "main": [
+        [
+          {
+            "node": "Filtrar Posts de Hoje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar Posts de Hoje": {
+      "main": [
+        [
+          {
+            "node": "Preparar Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Dados": {
+      "main": [
+        [
+          {
+            "node": "Construir Prompt AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir Prompt AI": {
+      "main": [
+        [
+          {
+            "node": "Gerar Caption com AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter AI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gerar Caption com AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Caption com AI": {
+      "main": [
+        [
+          {
+            "node": "Adicionar Hashtags Estratégicas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adicionar Hashtags Estratégicas": {
+      "main": [
+        [
+          {
+            "node": "Formatar Post Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatar Post Instagram": {
+      "main": [
+        [
+          {
+            "node": "Criar Container no Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Container no Instagram": {
+      "main": [
+        [
+          {
+            "node": "Publicar no Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar no Instagram": {
+      "main": [
+        [
+          {
+            "node": "Atualizar Status na Planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar Status na Planilha": {
+      "main": [
+        [
+          {
+            "node": "Log de Sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2025-11-15T12:00:00.000Z",
+  "versionId": "1"
+}
